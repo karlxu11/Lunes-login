@@ -1,7 +1,9 @@
 name: Auto-login-Lunes
 on:
-  repository_dispatch:
-    types: [cron-trigger]
+  schedule:
+    - cron: '0 1 */7 * *' # 每隔7天 12点(UTC 1点) 北京时间9点 运行
+  #repository_dispatch:
+  #  types: [cron-trigger]
 jobs:
   Renew-lunes:
     runs-on: ubuntu-24.04
