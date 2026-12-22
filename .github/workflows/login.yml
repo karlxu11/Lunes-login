@@ -48,6 +48,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # 先同步远程，避免重跑旧提交时 push 被拒（non-fast-forward）
+          git pull --rebase origin main
           echo "$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M:%S')" > time.txt
           git add time.txt
           if git diff --cached --quiet; then
