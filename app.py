@@ -358,8 +358,8 @@ def main():
     sb_kwargs = {"uc": True, "headless": False}
     
     if is_proxy:
-        proxy_str = "http://127.0.0.1:1081"
-        print(f"🔗 挂载sing-box代理: {proxy_str}")
+        proxy_str = os.environ.get("PROXY_SERVER", "socks5://127.0.0.1:10080")
+        print(f"🔗 挂载VPNGate代理: {proxy_str}")
         sb_kwargs["proxy"] = proxy_str
     else:
         print("🌐 未使用代理，直连访问")
