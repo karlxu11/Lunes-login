@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import sys
 import time
 import subprocess
 import requests
@@ -376,7 +377,8 @@ def main():
             success, info = visit_server(sb)
             if success:
                 extra = f"服务器: {info['server_name']}\nID: {info['server_id']}"
-                send_tg_message("✅", "续期成功")
+                send_tg_message("✅", "续期成功", extra)
+                return 0
             else:
                 error_msg = info.get('error', '未知错误')
                 print(f"❌ 访问服务器失败: {error_msg}")
@@ -384,9 +386,11 @@ def main():
                 if 'server_id' in info:
                     extra += f"\n服务器ID: {info['server_id']}"
                 send_tg_message("❌", "续期失败", extra)
+                return 1
         else:
             print("\n❌ 登录失败，终止后续续期操作。")
             send_tg_message("❌", "登录失败", "")
+            return 1
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
