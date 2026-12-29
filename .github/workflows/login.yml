@@ -28,27 +28,41 @@ jobs:
           seleniumbase install chromedriver
 
 
-      - name: 准备 VPNGate
+      - name: 📥 准备 VPNGate SOCKS 服务
+        id: prepare_vpngate
         continue-on-error: true
+        env:
+          VPNGATE_TO_SOCKS_REF: 337dbaffbfdf69df65f0fc8bdcf6517e45ca18db
         run: |
-          set -e
-          rm -rf vpngate-to-socks
-          git clone --depth 1 https://github.com/karlxu11/vpngate-to-socks.git
-          cd vpngate-to-socks
-          git apply ../.github/vpngate-selection.patch
-          echo "VPNGATE_PREPARED=1" >> "$GITHUB_ENV"
-      - name: 启动 VPNGate
-        if: env.VPNGATE_PREPARED == '1'
+          set -euo pipefail
+          git clone --no-checkout --filter=blob:none https://github.com/shenyanshu/vpngate-to-socks.git vpngate-to-socks
+          git -C vpngate-to-socks fetch --depth 1 origin "$VPNGATE_TO_SOCKS_REF"
+          git -C vpngate-to-socks checkout --detach "$VPNGATE_TO_SOCKS_REF"
+          git -C vpngate-to-socks apply "$GITHUB_WORKSPACE/.github/vpngate-selection.patch"
+      - name: 🚇 启动 VPNGate SOCKS5 代理
+        id: start_vpngate
+        if: steps.prepare_vpngate.outcome == 'success'
         continue-on-error: true
-        run: docker compose -p lunes-vpngate -f .github/vpngate-compose.yml up -d --build
-      - name: 等待 VPNGate
+        env:
+          VPNGATE_COUNTRY: JP
+          VPNGATE_EXCLUDE_KEYWORD: public
         run: |
-          if [ -f scripts/wait_for_vpngate.py ] && python3 scripts/wait_for_vpngate.py; then
+          set -euo pipefail
+          docker compose -p lunes-vpngate \
+            -f .github/vpngate-compose.yml \
+            up --build -d
+      - name: 🔎 等待 VPNGate 节点连接
+        env:
+          VPNGATE_WAIT_SECONDS: '300'
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.start_vpngate.outcome }}" = "success" ] && python3 scripts/wait_for_vpngate.py; then
             echo "IS_PROXY=true" >> "$GITHUB_ENV"
             echo "PROXY_SERVER=socks5://127.0.0.1:10080" >> "$GITHUB_ENV"
-            echo "VPNGate 代理已就绪"
           else
-            echo "VPNGate 未就绪，改为直连"
+            echo "::warning::VPNGate 未建立可用连接，将使用直连继续执行续期脚本。"
+            echo "IS_PROXY=false" >> "$GITHUB_ENV"
+            echo "PROXY_SERVER=" >> "$GITHUB_ENV"
           fi
  
       - name: 🚀 运行续期脚本
