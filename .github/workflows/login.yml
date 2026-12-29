@@ -1,5 +1,6 @@
 name: Auto-login-Lunes
 on:
+  workflow_dispatch:
   schedule:
     - cron: '0 1 */7 * *' # 每隔7天 12点(UTC 1点) 北京时间9点 运行
   #repository_dispatch:
@@ -26,12 +27,29 @@ jobs:
           pip install seleniumbase aiohttp requests
           seleniumbase install chromedriver
 
-      - name: 🌐 设置sing-box代理转发
+
+      - name: 准备 VPNGate
         continue-on-error: true
-        env:
-          NODE_LINK: ${{ secrets.NODE_LINK }} # 在secret里设置 NODE_LINK 代理启用代理 
         run: |
-          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh)
+          set -e
+          rm -rf vpngate-to-socks
+          git clone --depth 1 https://github.com/karlxu11/vpngate-to-socks.git
+          cd vpngate-to-socks
+          git apply ../.github/vpngate-selection.patch
+          echo "VPNGATE_PREPARED=1" >> "$GITHUB_ENV"
+      - name: 启动 VPNGate
+        if: env.VPNGATE_PREPARED == '1'
+        continue-on-error: true
+        run: docker compose -p lunes-vpngate -f .github/vpngate-compose.yml up -d --build
+      - name: 等待 VPNGate
+        run: |
+          if [ -f scripts/wait_for_vpngate.py ] && python3 scripts/wait_for_vpngate.py; then
+            echo "IS_PROXY=true" >> "$GITHUB_ENV"
+            echo "PROXY_SERVER=socks5://127.0.0.1:10080" >> "$GITHUB_ENV"
+            echo "VPNGate 代理已就绪"
+          else
+            echo "VPNGate 未就绪，改为直连"
+          fi
  
       - name: 🚀 运行续期脚本
         env:
@@ -42,6 +60,13 @@ jobs:
         run: |
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
             python3 app.py
+
+      - name: 查看 VPNGate 日志
+        if: always()
+        run: docker compose -p lunes-vpngate -f .github/vpngate-compose.yml logs --tail=200 || true
+      - name: 停止 VPNGate
+        if: always()
+        run: docker compose -p lunes-vpngate -f .github/vpngate-compose.yml down || true
 
         # 更新时间到time.txt,避免6个个月未更新导致工作流暂停
       - name: 更新时间
